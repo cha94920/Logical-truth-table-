@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Logic Gates — Truth Table Bench</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg-pcb:#0c2016;
+    --bg-pcb-2:#12301f;
+    --bg-panel:#0f2a1b;
+    --copper:#c98a4b;
+    --copper-bright:#e8ab6f;
+    --silk:#e9e5d6;
+    --silk-dim:#9fae9f;
+    --led-on:#4dffa0;
+    --led-on-glow:rgba(77,255,160,0.55);
+    --led-off:#33473b;
+    --led-off-text:#5e7268;
+    --trace-off:#28402f;
+    --mono:'JetBrains Mono', monospace;
+    --disp:'Space Grotesk', sans-serif;
+    --body:'Inter', sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(circle at 1px 1px, rgba(201,138,75,0.07) 1px, transparent 1px) 0 0/28px 28px,
+      var(--bg-pcb);
+    color:var(--silk);
+    font-family:var(--body);
+    min-height:100vh;
+    padding:28px 16px 60px;
+  }
+  @media (min-width:720px){ body{padding:48px 32px 80px;} }
+
+  .board{max-width:980px;margin:0 auto;}
+
+  header{margin-bottom:28px;}
+  .eyebrow{
+    font-family:var(--mono);
+    font-size:11px;
+    letter-spacing:0.18em;
+    text-transform:uppercase;
+    color:var(--copper-bright);
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .eyebrow::before{
+    content:'';
+    width:6px;height:6px;border-radius:50%;
+    background:var(--led-on);
+    box-shadow:0 0 8px 2px var(--led-on-glow);
+  }
+  h1{
+    font-family:var(--disp);
+    font-weight:700;
+    font-size:clamp(28px,5vw,42px);
+    margin:8px 0 6px;
+    letter-spacing:-0.01em;
+  }
+  header p{
+    color:var(--silk-dim);
+    font-size:14px;
+    max-width:56ch;
+    line-height:1.5;
+    margin:0;
+  }
+
+  /* Gate selector chips styled like DIP packages */
+  .gate-select{
+    display:flex;
+    flex-wrap:wrap;
+    gap:8px;
+    margin:26px 0 22px;
+    padding:14px;
+    background:var(--bg-pcb-2);
+    border:1px solid var(--trace-off);
+    border-radius:10px;
+  }
+  .chip{
+    font-family:var(--mono);
+    font-size:12px;
+    font-weight:700;
+    letter-spacing:0.04em;
+    color:var(--silk-dim);
+    background:#0a1a11;
+    border:1px solid var(--trace-off);
+    border-radius:5px;
+    padding:9px 14px;
+    cursor:pointer;
+    position:relative;
+    transition:border-color .15s ease, color .15s ease, background .15s ease;
+  }
+  .chip::before, .chip::after{
+    content:'';
+    position:absolute;
+    top:-5px;
+    width:2px;height:5px;
+    background:var(--trace-off);
+  }
+  .chip::before{left:8px;}
+  .chip::after{right:8px;}
+  .chip:hover{color:var(--silk); border-color:var(--copper);}
+  .chip:focus-visible{outline:2px solid var(--led-on); outline-offset:2px;}
+  .chip.active{
+    color:#06150d;
+    background:var(--led-on);
+    border-color:var(--led-on);
+    box-shadow:0 0 14px 1px var(--led-on-glow);
+  }
+  .chip.active::before, .chip.active::after{background:var(--led-on);}
+
+  main.panel{
+    display:grid;
+    grid-template-columns:1fr;
+    gap:18px;
+  }
+  @media (min-width:760px){
+    main.panel{grid-template-columns: 1.1fr 1fr; align-items:start;}
+  }
+
+  section.scope, section.table-panel{
+    background:var(--bg-panel);
+    border:1px solid var(--trace-off);
+    border-radius:12px;
+    padding:20px;
+  }
+
+  .scope-label{
+    font-family:var(--mono);
+    font-size:11px;
+    color:var(--silk-dim);
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    margin-bottom:10px;
+  }
+
+  #gateSvg{width:100%; height:auto; display:block; margin-bottom:18px;}
+
+  .switches{
+    display:flex;
+    gap:22px;
+    flex-wrap:wrap;
+    padding-top:14px;
+    border-top:1px dashed var(--trace-off);
+  }
+  .switch-unit{display:flex; align-items:center; gap:10px;}
+  .switch-label{font-family:var(--mono); font-size:13px; color:var(--silk); font-weight:700;}
+  .toggle{
+    width:52px; height:26px;
+    background:#0a1a11;
+    border:1px solid var(--trace-off);
+    border-radius:14px;
+    position:relative;
+    cursor:pointer;
+    padding:0;
+  }
+  .toggle:focus-visible{outline:2px solid var(--led-on); outline-offset:2px;}
+  .toggle .knob{
+    position:absolute;
+    top:2px; left:2px;
+    width:20px; height:20px;
+    border-radius:50%;
+    background:var(--led-off-text);
+    transition:transform .18s ease, background .18s ease, box-shadow .18s ease;
+  }
+  .toggle.on{border-color:var(--led-on);}
+  .toggle.on .knob{
+    transform:translateX(26px);
+    background:var(--led-on);
+    box-shadow:0 0 10px 1px var(--led-on-glow);
+  }
+
+  .expr{
+    font-family:var(--mono);
+    font-size:15px;
+    color:var(--copper-bright);
+    margin-bottom:16px;
+    padding-bottom:14px;
+    border-bottom:1px dashed var(--trace-off);
+  }
+  .expr span{color:var(--silk-dim);}
+
+  .truth-table{display:flex; flex-direction:column; gap:5px;}
+  .tt-head, .tt-row{
+    display:grid;
+    grid-template-columns:repeat(var(--cols), 1fr) 14px 1fr;
+    align-items:center;
+    gap:6px;
+    font-family:var(--mono);
+    font-size:12px;
+  }
+  .tt-head{color:var(--silk-dim); text-transform:uppercase; letter-spacing:0.06em; font-size:10px; padding:0 10px;}
+  .tt-row{
+    background:#0a1a11;
+    border:1px solid var(--trace-off);
+    border-radius:6px;
+    padding:8px 10px;
+    color:var(--silk-dim);
+    transition:border-color .15s ease, background .15s ease;
+  }
+  .tt-row.current{
+    border-color:var(--led-on);
+    background:#0e2a1a;
+    color:var(--silk);
+    box-shadow:0 0 0 1px var(--led-on) inset;
+  }
+  .bit{
+    width:22px; height:22px;
+    border-radius:5px;
+    display:flex; align-items:center; justify-content:center;
+    font-weight:700;
+    background:var(--led-off);
+    color:var(--led-off-text);
+  }
+  .bit.on{
+    background:var(--led-on);
+    color:#06150d;
+    box-shadow:0 0 8px 1px var(--led-on-glow);
+  }
+  .sep{color:var(--trace-off); text-align:center;}
+
+  footer{
+    margin-top:26px;
+    font-family:var(--mono);
+    font-size:11px;
+    color:var(--silk-dim);
+    display:flex;
+    gap:18px;
+    flex-wrap:wrap;
+  }
+  footer .legend-item{display:flex; align-items:center; gap:6px;}
+  footer .dot{width:8px;height:8px;border-radius:50%;}
+  .dot.on{background:var(--led-on); box-shadow:0 0 6px 1px var(--led-on-glow);}
+  .dot.off{background:var(--led-off);}
+
+  @media (prefers-reduced-motion: reduce){
+    *{transition:none !important;}
+  }
+</style>
+</head>
+<body>
+<div class="board">
+  <header>
+    <div class="eyebrow">signal bench · live</div>
+    <h1>Logic Gate Truth Table Bench</h1>
+    <p>Pick a gate, flip the input switches, and watch the trace light up. Every combination is laid out below so you can check the gate's full behavior at a glance.</p>
+  </header>
+
+  <nav class="gate-select" id="gateSelect" role="tablist" aria-label="Choose a logic gate"></nav>
+
+  <main class="panel">
+    <section class="scope">
+      <div class="scope-label">Circuit</div>
+      <svg id="gateSvg" viewBox="0 0 300 190" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div class="switches" id="switches"></div>
+    </section>
+
+    <section class="table-panel">
+      <div class="expr" id="expr"></div>
+      <div class="scope-label" style="margin-bottom:12px;">Truth table</div>
+      <div class="truth-table" id="truthTable"></div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="legend-item"><span class="dot on"></span> HIGH (1)</div>
+    <div class="legend-item"><span class="dot off"></span> LOW (0)</div>
+    <div class="legend-item">Bordered row = current switch state</div>
+  </footer>
+</div>
+
+<script>
+(function(){
+  const GATES = {
+    AND:  { inputs:2, sym:'and',  fn:(a,b)=> a&b,            expr:'Q = A · B' },
+    OR:   { inputs:2, sym:'or',   fn:(a,b)=> a|b,            expr:'Q = A + B' },
+    NOT:  { inputs:1, sym:'not',  fn:(a)=> a?0:1,            expr:'Q = A\u0305' },
+    NAND: { inputs:2, sym:'nand', fn:(a,b)=> (a&b)?0:1,      expr:'Q = (A · B)\u0305' },
+    NOR:  { inputs:2, sym:'nor',  fn:(a,b)=> (a|b)?0:1,      expr:'Q = (A + B)\u0305' },
+    XOR:  { inputs:2, sym:'xor',  fn:(a,b)=> a^b,            expr:'Q = A \u2295 B' },
+    XNOR: { inputs:2, sym:'xnor', fn:(a,b)=> (a^b)?0:1,      expr:'Q = (A \u2295 B)\u0305' },
+    BUF:  { inputs:1, sym:'buf',  fn:(a)=> a,                expr:'Q = A' }
+  };
+
+  const state = { gate:'AND', inputs:[1,0] };
+
+  const selectEl = document.getElementById('gateSelect');
+  const svg = document.getElementById('gateSvg');
+  const switchesEl = document.getElementById('switches');
+  const exprEl = document.getElementById('expr');
+  const tableEl = document.getElementById('truthTable');
+
+  Object.keys(GATES).forEach(name=>{
+    const b = document.createElement('button');
+    b.className = 'chip' + (name===state.gate ? ' active' : '');
+    b.textContent = name;
+    b.setAttribute('role','tab');
+    b.setAttribute('aria-selected', name===state.gate ? 'true':'false');
+    b.addEventListener('click', ()=>{
+      state.gate = name;
+      const g = GATES[name];
+      state.inputs = g.inputs===1 ? [1] : [1,0];
+      render();
+    });
+    selectEl.appendChild(b);
+  });
+
+  function colorFor(bit){ return bit ? 'var(--led-on)' : 'var(--trace-off)'; }
+  function glowFor(bit){ return bit ? 'drop-shadow(0 0 4px var(--led-on-glow))' : 'none'; }
+
+  function shapePath(sym){
+    // returns { body: svg-path-string, bubble:boolean, curvedBack:boolean }
+    switch(sym){
+      case 'and': case 'nand':
+        return { body:'M60,25 L115,25 A45,45 0 0 1 115,165 L60,165 Z', bubble: sym==='nand', tipX:160, backCurve:false };
+      case 'or': case 'nor':
+        return { body:'M55,25 Q90,95 55,165 Q125,150 165,95 Q125,40 55,25 Z', bubble: sym==='nor', tipX:172, backCurve:false };
+      case 'xor': case 'xnor':
+        return { body:'M65,25 Q100,95 65,165 Q135,150 175,95 Q135,40 65,25 Z', bubble: sym==='xnor', tipX:182, backCurve:true };
+      case 'not':
+        return { body:'M60,25 L60,165 L150,95 Z', bubble:true, tipX:160, backCurve:false, tri:true };
+      case 'buf':
+        return { body:'M60,25 L60,165 L150,95 Z', bubble:false, tipX:150, backCurve:false, tri:true };
+    }
+  }
+
+  function buildSVG(name){
+    const g = GATES[name];
+    const shape = shapePath(g.sym);
+    const n = g.inputs;
+    const inY = n===1 ? [95] : [60,130];
+    const outVal = n===1 ? g.fn(state.inputs[0]) : g.fn(state.inputs[0], state.inputs[1]);
+
+    let parts = [];
+
+    // background pcb traces (faint)
+    parts.push(`<line x1="0" y1="95" x2="300" y2="95" stroke="var(--trace-off)" stroke-width="0" />`);
+
+    // input wires + pin labels
+    inY.forEach((y,i)=>{
+      const val = state.inputs[i];
+      parts.push(`<line x1="0" y1="${y}" x2="60" y2="${y}" stroke="${colorFor(val)}" stroke-width="4" stroke-linecap="round" style="filter:${glowFor(val)}" />`);
+      parts.push(`<circle cx="4" cy="${y}" r="5" fill="${colorFor(val)}" style="filter:${glowFor(val)}" />`);
+      parts.push(`<text x="12" y="${y-10}" font-family="JetBrains Mono, monospace" font-size="13" fill="var(--silk-dim)">${n===1?'A':(i===0?'A':'B')}</text>`);
+    });
+
+    if(shape.backCurve){
+      // extra curved input line characteristic of XOR/XNOR
+      parts.push(`<path d="M50,20 Q85,95 50,170" fill="none" stroke="var(--copper)" stroke-width="2.5" opacity="0.85" />`);
+    }
+
+    // body
+    const anyHigh = n===1 ? state.inputs[0] : (state.inputs[0] || state.inputs[1]);
+    parts.push(`<path d="${shape.body}" fill="var(--bg-pcb-2)" stroke="var(--copper)" stroke-width="2.5" />`);
+
+    let outStartX = shape.tipX;
+    if(shape.bubble){
+      parts.push(`<circle cx="${shape.tipX+9}" cy="95" r="9" fill="var(--bg-pcb-2)" stroke="var(--copper)" stroke-width="2.5" />`);
+      outStartX = shape.tipX + 18;
+    }
+
+    // output wire
+    parts.push(`<line x1="${outStartX}" y1="95" x2="290" y2="95" stroke="${colorFor(outVal)}" stroke-width="4" stroke-linecap="round" style="filter:${glowFor(outVal)}" />`);
+    parts.push(`<circle cx="296" cy="95" r="6" fill="${colorFor(outVal)}" style="filter:${glowFor(outVal)}" />`);
+    parts.push(`<text x="255" y="80" font-family="JetBrains Mono, monospace" font-size="13" fill="var(--silk-dim)">Q</text>`);
+
+    // gate name label centered in shape
+    parts.push(`<text x="105" y="100" text-anchor="middle" font-family="Space Grotesk, sans-serif" font-weight="600" font-size="16" fill="var(--silk)">${name}</text>`);
+
+    svg.innerHTML = parts.join('');
+  }
+
+  function buildSwitches(name){
+    const g = GATES[name];
+    switchesEl.innerHTML = '';
+    for(let i=0;i<g.inputs;i++){
+      const label = g.inputs===1 ? 'A' : (i===0?'A':'B');
+      const wrap = document.createElement('div');
+      wrap.className = 'switch-unit';
+      const lab = document.createElement('span');
+      lab.className = 'switch-label';
+      lab.textContent = label;
+      const btn = document.createElement('button');
+      btn.className = 'toggle' + (state.inputs[i] ? ' on':'');
+      btn.setAttribute('aria-pressed', state.inputs[i] ? 'true':'false');
+      btn.setAttribute('aria-label', `Toggle input ${label}`);
+      btn.innerHTML = '<span class="knob"></span>';
+      btn.addEventListener('click', ()=>{
+        state.inputs[i] = state.inputs[i] ? 0 : 1;
+        render();
+      });
+      wrap.appendChild(lab);
+      wrap.appendChild(btn);
+      switchesEl.appendChild(wrap);
+    }
+  }
+
+  function buildTable(name){
+    const g = GATES[name];
+    const n = g.inputs;
+    const rows = [];
+    for(let i=0;i<(1<<n);i++){
+      const bits = [];
+      for(let b=n-1;b>=0;b--) bits.push((i>>b)&1);
+      rows.push(bits);
+    }
+    tableEl.style.setProperty('--cols', n);
+
+    const head = document.createElement('div');
+    head.className = 'tt-head';
+    const labels = n===1 ? ['A'] : ['A','B'];
+    labels.forEach(l=>{ const s=document.createElement('div'); s.textContent=l; head.appendChild(s); });
+    const sepH = document.createElement('div'); sepH.textContent=''; head.appendChild(sepH);
+    const qH = document.createElement('div'); qH.textContent='Q'; head.appendChild(qH);
+
+    tableEl.innerHTML = '';
+    tableEl.appendChild(head);
+
+    rows.forEach(bits=>{
+      const out = n===1 ? g.fn(bits[0]) : g.fn(bits[0], bits[1]);
+      const isCurrent = bits.length===state.inputs.length && bits.every((v,i)=>v===state.inputs[i]);
+      const row = document.createElement('div');
+      row.className = 'tt-row' + (isCurrent ? ' current':'');
+      bits.forEach(v=>{
+        const d = document.createElement('div');
+        d.className = 'bit' + (v?' on':'');
+        d.textContent = v;
+        row.appendChild(d);
+      });
+      const sep = document.createElement('div');
+      sep.className = 'sep';
+      sep.textContent = '→';
+      row.appendChild(sep);
+      const qd = document.createElement('div');
+      qd.className = 'bit' + (out?' on':'');
+      qd.textContent = out;
+      row.appendChild(qd);
+      tableEl.appendChild(row);
+    });
+  }
+
+  function render(){
+    // update chips
+    [...selectEl.children].forEach(chip=>{
+      const isActive = chip.textContent === state.gate;
+      chip.classList.toggle('active', isActive);
+      chip.setAttribute('aria-selected', isActive ? 'true':'false');
+    });
+    exprEl.innerHTML = GATES[state.gate].expr.replace('A','<span>A</span>').replace('B','<span>B</span>').replace('Q','<span>Q</span>');
+    exprEl.textContent = GATES[state.gate].expr; // plain, keep simple & correct glyphs
+    buildSVG(state.gate);
+    buildSwitches(state.gate);
+    buildTable(state.gate);
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>
